@@ -32,16 +32,33 @@ func (o *odf) install(ctx context.Context, cfg installConfig) error {
 	if err := clusterVersion.ApplyCRD(ctx, o.kubeconfig); err != nil {
 		return err
 	}
-	if cfg.shims {
-		return nil
-	}
-
 	o.logger.Info("applying ClusterVersion")
 	if err := clusterVersion.Apply(ctx, o.kubeconfig, cfg.channel); err != nil {
 		return err
 	}
 	if err := clusterVersion.PatchStatus(ctx, o.kubeconfig, cfg.version); err != nil {
 		return err
+	}
+	o.logger.Info("applying shim CRs")
+	if err := o.applyClusterResources(ctx, map[string]string{
+		"BaseDomain":  cfg.baseDomain,
+		"ClusterCIDR": cfg.clusterCIDR,
+		"ServiceCIDR": cfg.serviceCIDR,
+	}); err != nil {
+		return err
+	}
+	o.logger.Info("applying OCP implicit RBAC")
+	if err := support.ApplyDir(ctx, o.runner, support.KubeClient, o.kubeconfig, odfFS, "shims/rbac"); err != nil {
+		return err
+	}
+
+	o.logger.Info("applying OAuth shims")
+	if err := support.ApplyDir(ctx, o.runner, support.KubeClient, o.kubeconfig, odfFS, "shims/oauth"); err != nil {
+		return err
+	}
+
+	if cfg.shims {
+		return nil
 	}
 
 	o.logger.Info("applying namespace")
@@ -60,25 +77,6 @@ func (o *odf) install(ctx context.Context, cfg installConfig) error {
 
 	o.logger.Info("applying operator group")
 	if err := support.ApplyYAML(ctx, o.runner, support.KubeClient, o.kubeconfig, operatorGroupTmpl); err != nil {
-		return err
-	}
-
-	o.logger.Info("applying shim CRs")
-	if err := o.applyClusterResources(ctx, map[string]string{
-		"BaseDomain":  cfg.baseDomain,
-		"ClusterCIDR": cfg.clusterCIDR,
-		"ServiceCIDR": cfg.serviceCIDR,
-	}); err != nil {
-		return err
-	}
-
-	o.logger.Info("applying OCP implicit RBAC")
-	if err := support.ApplyDir(ctx, o.runner, support.KubeClient, o.kubeconfig, odfFS, "shims/rbac"); err != nil {
-		return err
-	}
-
-	o.logger.Info("applying OAuth shims")
-	if err := support.ApplyDir(ctx, o.runner, support.KubeClient, o.kubeconfig, odfFS, "shims/oauth"); err != nil {
 		return err
 	}
 

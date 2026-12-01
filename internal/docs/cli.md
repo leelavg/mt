@@ -156,13 +156,14 @@ Install ODF and required shim resources
     Requires rbd, ceph, nbd kernel modules loaded on the host. Run 'mt addon odf modules load' first.
 
     Example:
+      mt addon odf install --shims --channel stable-5.0 --version 4.19.0
       mt addon odf install --catalog-image quay.io/example/odf-operator-catalog:v5.0 --channel stable-5.0 --version 5.0.0
 
 **--catalog-image**="": Catalog source image
 
-**--channel**="": Subscription channel (e.g. stable-5.0)
+**--channel**="": Subscription or ClusterVersion channel (e.g. stable-5.0)
 
-**--shims**: Apply only the shim CRDs (default: false)
+**--shims**: Apply shim CRDs, resources, RBAC and OAuth only (default: false)
 
 **--sub-name**="": Subscription name (repeatable) (default: "odf-operator")
 

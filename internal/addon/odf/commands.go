@@ -43,19 +43,26 @@ Note: --cluster applies to all subcommands and must come before the subcommand n
 				UsageText: `Requires rbd, ceph, nbd kernel modules loaded on the host. Run 'mt addon odf modules load' first.
 
 Example:
+  mt addon odf install --shims --channel stable-5.0 --version 4.19.0
   mt addon odf install --catalog-image quay.io/example/odf-operator-catalog:v5.0 --channel stable-5.0 --version 5.0.0`,
+				MutuallyExclusiveFlags: []cli.MutuallyExclusiveFlags{{
+					Required: true,
+					Flags: [][]cli.Flag{
+						{&cli.BoolFlag{
+							Name:  "shims",
+							Usage: "Apply shim CRDs, resources, RBAC and OAuth only",
+						}},
+						{&cli.StringFlag{
+							Name:  "catalog-image",
+							Usage: "Catalog source image",
+						}},
+					},
+				}},
 				Flags: []cli.Flag{
-					&cli.BoolFlag{
-						Name:  "shims",
-						Usage: "Apply only the shim CRDs",
-					},
 					&cli.StringFlag{
-						Name:  "catalog-image",
-						Usage: "Catalog source image",
-					},
-					&cli.StringFlag{
-						Name:  "channel",
-						Usage: "Subscription channel (e.g. stable-5.0)",
+						Name:     "channel",
+						Usage:    "Subscription or ClusterVersion channel (e.g. stable-5.0)",
+						Required: true,
 					},
 					&cli.StringSliceFlag{
 						Name:  "sub-name",
@@ -63,8 +70,9 @@ Example:
 						Value: []string{"odf-operator"},
 					},
 					&cli.StringFlag{
-						Name:  "version",
-						Usage: "OCP version in X.Y.Z format (e.g. 5.0.0)",
+						Name:     "version",
+						Usage:    "OCP version in X.Y.Z format (e.g. 5.0.0)",
+						Required: true,
 						Validator: func(v string) error {
 							if v == "" {
 								return nil
@@ -72,22 +80,6 @@ Example:
 							return support.ValidateVersionFormat(v)
 						},
 					},
-				},
-				Before: func(ctx context.Context, cmd *cli.Command) (context.Context, error) {
-					if cmd.Bool("shims") {
-						for _, cflag := range []string{"catalog-image", "channel", "version"} {
-							if cmd.IsSet(cflag) {
-								return ctx, fmt.Errorf("--shims cannot be combined with --%s", cflag)
-							}
-						}
-						return ctx, nil
-					}
-					for _, cflag := range []string{"catalog-image", "channel", "version"} {
-						if cmd.String(cflag) == "" {
-							return ctx, fmt.Errorf("--%s is required unless --shims is set", cflag)
-						}
-					}
-					return ctx, nil
 				},
 				Action: odfAction(logger, runner, func(ctx context.Context, cmd *cli.Command, o *odf) error {
 					clusterConfig, err := rootconfig.ReadClusterConfig(cmd.String("cluster"))
