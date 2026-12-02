@@ -11,21 +11,21 @@ The installer detects Linux or macOS and the amd64 or arm64 architecture, then
 downloads and verifies the matching release archive:
 
 ```
-curl -fsSL https://raw.githubusercontent.com/leelavg/mt/main/install.sh | sh
+curl -fsSL https://mt.thoughtexpo.com/install.sh | sh
 ```
 
 Set `VERSION` to install a specific release, or `INSTALL_DIR` to change the
 destination directory:
 
 ```
-curl -fsSL https://raw.githubusercontent.com/leelavg/mt/main/install.sh |
+curl -fsSL https://mt.thoughtexpo.com/install.sh |
   VERSION=0.0.2 INSTALL_DIR="$HOME/bin" sh
 ```
 
 List available releases without installing:
 
 ```
-curl -fsSL https://raw.githubusercontent.com/leelavg/mt/main/install.sh | sh -s -- --list
+curl -fsSL https://mt.thoughtexpo.com/install.sh | sh -s -- --list
 ```
 
 Or build from source:

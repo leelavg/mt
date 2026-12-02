@@ -149,6 +149,8 @@ Configure ODF to run on MicroShift
 
 **--multi-node**: Configure ODF for a multi-node cluster (default: false)
 
+**--skip-storagecluster**: Skip applying the StorageCluster manifest (default: false)
+
 #### install
 
 Install ODF and required shim resources

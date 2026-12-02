@@ -118,15 +118,23 @@ func (o *odf) rookOperatorImage(ctx context.Context) (string, error) {
 	return image, nil
 }
 
-func (o *odf) configureRookClient(ctx context.Context, providerName string, includeCephFS bool) error {
+func (o *odf) configureRookClient(ctx context.Context, providerName string, includeCephFS, skipStorageCluster bool) error {
 	crd := "storageclusters.ocs.openshift.io"
 	o.logger.Info("waiting for CRD", "name", crd)
 	if err := ocp.WaitForCRD(ctx, o.runner, support.KubeClient, o.kubeconfig, crd); err != nil {
 		return err
 	}
 	o.logger.Info("CRD established", "name", crd)
-	if err := o.patchODFConsoleCSV(ctx); err != nil {
+	csvName, err := o.odfOperatorCSV(ctx)
+	if err != nil {
 		return err
+	}
+	if csvName != "" {
+		if err := o.patchODFConsoleCSV(ctx, csvName); err != nil {
+			return err
+		}
+	} else {
+		o.logger.Info("ODF operator CSV not found, skipping console deployment patch")
 	}
 	if err := o.patchSnapshotCSV(ctx); err != nil {
 		return err
@@ -154,6 +162,10 @@ func (o *odf) configureRookClient(ctx context.Context, providerName string, incl
 		return err
 	}
 
+	if skipStorageCluster {
+		o.logger.Info("skipping external StorageCluster")
+		return nil
+	}
 	o.logger.Info("applying external StorageCluster")
 	return support.ApplyYAML(ctx, o.runner, support.KubeClient, o.kubeconfig, externalStorageClusterTmpl)
 }

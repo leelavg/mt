@@ -119,6 +119,10 @@ Example:
 						Usage: "Run ODF storage pods on the host network",
 					},
 					&cli.BoolFlag{
+						Name:  "skip-storagecluster",
+						Usage: "Skip applying the StorageCluster manifest",
+					},
+					&cli.BoolFlag{
 						Name:  "external-ceph",
 						Usage: "Configure a Rook-managed Ceph provider",
 					},
@@ -145,13 +149,14 @@ Example:
 				},
 				Action: odfAction(logger, runner, func(ctx context.Context, cmd *cli.Command, o *odf) error {
 					cfg := configureConfig{
-						clientOnly:    cmd.Bool("client"),
-						includeCephFS: cmd.Bool("include-cephfs"),
-						multiNode:     cmd.Bool("multi-node"),
-						hostNetwork:   cmd.Bool("hostnetwork"),
-						externalCeph:  cmd.Bool("external-ceph"),
-						connectTo:     cmd.String("connect-to"),
-						mapFrom:       cmd.String("map-from"),
+						clientOnly:         cmd.Bool("client"),
+						includeCephFS:      cmd.Bool("include-cephfs"),
+						multiNode:          cmd.Bool("multi-node"),
+						hostNetwork:        cmd.Bool("hostnetwork"),
+						skipStorageCluster: cmd.Bool("skip-storagecluster"),
+						externalCeph:       cmd.Bool("external-ceph"),
+						connectTo:          cmd.String("connect-to"),
+						mapFrom:            cmd.String("map-from"),
 					}
 					if cfg.clientOnly && cfg.connectTo != "" {
 						clusterConfig, err := rootconfig.ReadClusterConfig(o.clusterName)
