@@ -12,14 +12,15 @@ import (
 )
 
 type configureConfig struct {
-	clientOnly    bool
-	includeCephFS bool
-	multiNode     bool
-	hostNetwork   bool
-	externalCeph  bool
-	connectTo     string
-	mapFrom       string
-	clusterCIDR   string
+	clientOnly         bool
+	includeCephFS      bool
+	multiNode          bool
+	hostNetwork        bool
+	skipStorageCluster bool
+	externalCeph       bool
+	connectTo          string
+	mapFrom            string
+	clusterCIDR        string
 }
 
 const odfPoll = 2 * time.Second
@@ -34,7 +35,7 @@ func (o *odf) configure(ctx context.Context, cfg configureConfig) error {
 	case cfg.externalCeph:
 		return o.configureRookProvider(ctx, cfg.includeCephFS)
 	case cfg.connectTo != "" && !cfg.clientOnly:
-		return o.configureRookClient(ctx, cfg.connectTo, cfg.includeCephFS)
+		return o.configureRookClient(ctx, cfg.connectTo, cfg.includeCephFS, cfg.skipStorageCluster)
 	case cfg.clientOnly:
 		return o.configureClient(ctx, cfg)
 	default:
@@ -68,9 +69,17 @@ func (o *odf) configureStorage(ctx context.Context, cfg configureConfig) error {
 		return err
 	}
 	o.logger.Info("CRD established", "name", crd)
-	o.logger.Info("waiting for ODF CSV webhook endpoint")
-	if err := waitForCSVWebhookEndpoint(ctx, o.runner, support.KubeClient, o.kubeconfig); err != nil {
-		return fmt.Errorf("wait for ODF CSV webhook endpoint: %w", err)
+	csvName, err := o.odfOperatorCSV(ctx)
+	if err != nil {
+		return err
+	}
+	if csvName != "" {
+		o.logger.Info("waiting for ODF CSV webhook endpoint")
+		if err := waitForCSVWebhookEndpoint(ctx, o.runner, support.KubeClient, o.kubeconfig); err != nil {
+			return fmt.Errorf("wait for ODF CSV webhook endpoint: %w", err)
+		}
+	} else {
+		o.logger.Info("ODF operator CSV not found, skipping webhook wait")
 	}
 	if !cfg.multiNode {
 		o.logger.Info("patching ocs-operator subscription with SINGLE_NODE")
@@ -84,9 +93,13 @@ func (o *odf) configureStorage(ctx context.Context, cfg configureConfig) error {
 		return err
 	}
 
-	o.logger.Info("patching odf-operator CSV console deployment")
-	if err := o.patchODFConsoleCSV(ctx); err != nil {
-		return err
+	if csvName != "" {
+		o.logger.Info("patching odf-operator CSV console deployment")
+		if err := o.patchODFConsoleCSV(ctx, csvName); err != nil {
+			return err
+		}
+	} else {
+		o.logger.Info("ODF operator CSV not found, skipping console deployment patch")
 	}
 
 	o.logger.Info("patching external-snapshotter-operator CSV")
@@ -94,16 +107,6 @@ func (o *odf) configureStorage(ctx context.Context, cfg configureConfig) error {
 		return err
 	}
 	if err := o.applyDrivers(ctx, cfg.includeCephFS); err != nil {
-		return err
-	}
-
-	o.logger.Info("applying StorageCluster")
-	scVars := map[string]string{
-		"IncludeCephFS": strconv.FormatBool(cfg.includeCephFS),
-		"HostNetwork":   strconv.FormatBool(cfg.hostNetwork),
-	}
-	sc, err := support.Render(storageclusterTmpl, scVars)
-	if err != nil {
 		return err
 	}
 	if cfg.includeCephFS {
@@ -127,7 +130,33 @@ func (o *odf) configureStorage(ctx context.Context, cfg configureConfig) error {
 			return nil
 		}
 	}
+	if cfg.skipStorageCluster {
+		o.logger.Info("skipping StorageCluster")
+		return nil
+	}
+
+	o.logger.Info("applying StorageCluster")
+	scVars := map[string]string{
+		"IncludeCephFS": strconv.FormatBool(cfg.includeCephFS),
+		"HostNetwork":   strconv.FormatBool(cfg.hostNetwork),
+	}
+	sc, err := support.Render(storageclusterTmpl, scVars)
+	if err != nil {
+		return err
+	}
 	return support.ApplyYAML(ctx, o.runner, support.KubeClient, o.kubeconfig, sc)
+}
+
+func (o *odf) odfOperatorCSV(ctx context.Context) (string, error) {
+	result, err := o.runner.Run(ctx, support.KubeClient,
+		"get", "csv", "-n", providerNamespace,
+		"-l", "operators.coreos.com/odf-operator."+providerNamespace,
+		"-o", `jsonpath={.items[0].metadata.name}`, "--ignore-not-found", "--kubeconfig", o.kubeconfig,
+	)
+	if err != nil {
+		return "", fmt.Errorf("check for ODF operator CSV: %w", err)
+	}
+	return strings.TrimSpace(result.Stdout), nil
 }
 
 func (o *odf) labelStorageNodes(ctx context.Context) error {
@@ -244,17 +273,8 @@ func (o *odf) patchClientConsoleCSV(ctx context.Context) error {
 	return err
 }
 
-func (o *odf) patchODFConsoleCSV(ctx context.Context) error {
-	name := "odf-operator"
-	o.logger.Info("waiting for CSV", "name", name)
-	csvName, err := waitForCSV(ctx, o.runner, support.KubeClient, o.kubeconfig, name,
-		`jsonpath={.items[?(@.metadata.labels.operators\.coreos\.com/odf-operator\.openshift-storage)].metadata.name}`)
-	if err != nil {
-		return err
-	}
-	o.logger.Info("CSV found", "name", name, "csv", csvName)
-
-	_, err = o.runner.Run(ctx, support.KubeClient,
+func (o *odf) patchODFConsoleCSV(ctx context.Context, csvName string) error {
+	_, err := o.runner.Run(ctx, support.KubeClient,
 		"patch", "csv", csvName, "-n", "openshift-storage",
 		"--type=json", "-p", `[{"op":"replace","path":"/spec/install/spec/deployments/1/spec/replicas","value":0}]`,
 		"--kubeconfig", o.kubeconfig,

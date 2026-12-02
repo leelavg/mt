@@ -123,6 +123,7 @@ fi
 
 cp -a "$public/root/." "$public/"
 rm -rf "$public/root"
+cp "$repo/site/install.sh" "$public/install.sh"
 
 rm -rf "$repo/site/public"
 mv "$public" "$repo/site/public"
