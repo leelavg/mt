@@ -22,6 +22,12 @@ curl -fsSL https://mt.thoughtexpo.com/install.sh |
   VERSION=0.0.2 INSTALL_DIR="$HOME/bin" sh
 ```
 
+Install the latest build from the `forge` branch with `VERSION=nightly`:
+
+```
+curl -fsSL https://mt.thoughtexpo.com/install.sh | VERSION=nightly sh
+```
+
 List available releases without installing:
 
 ```

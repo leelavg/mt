@@ -187,6 +187,7 @@ main() {
         release_url="https://api.github.com/repos/$repo/releases/latest"
     else
         case "$version" in
+            nightly) tag=nightly ;;
             v*) tag=$version ;;
             *) tag="v$version" ;;
         esac

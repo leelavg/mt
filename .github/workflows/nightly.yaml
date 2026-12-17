@@ -1,0 +1,85 @@
+name: nightly
+
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: nightly
+  cancel-in-progress: true
+
+permissions:
+  actions: write
+  contents: write
+  id-token: write
+
+jobs:
+  nightly:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+        with:
+          ref: forge
+          fetch-depth: 1
+      - name: Check for a new forge commit
+        id: check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          forge_sha=$(git rev-parse HEAD)
+          nightly_sha=$(git ls-remote origin refs/tags/nightly | cut -f1)
+          echo "forge_sha=$forge_sha" >> "$GITHUB_OUTPUT"
+
+          if [ "$forge_sha" = "$nightly_sha" ] && \
+              gh release view nightly --json isDraft,isPrerelease > "$RUNNER_TEMP/nightly-release.json" 2>/dev/null && \
+              jq -e '.isDraft == false and .isPrerelease == true' "$RUNNER_TEMP/nightly-release.json" >/dev/null; then
+              echo "build=false" >> "$GITHUB_OUTPUT"
+              echo "forge has no new commits since the last nightly"
+          else
+              echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        if: steps.check.outputs.build == 'true'
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Fetch history for GoReleaser
+        if: steps.check.outputs.build == 'true'
+        run: git fetch --unshallow --tags origin forge
+      - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6
+        if: steps.check.outputs.build == 'true'
+      - uses: goreleaser/goreleaser-action@f06c13b6b1a9625abc9e6e439d9c05a8f2190e94
+        if: steps.check.outputs.build == 'true'
+        with:
+          version: "~> v2"
+          args: release --snapshot --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Create or update nightly release
+        if: steps.check.outputs.build == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FORGE_SHA: ${{ steps.check.outputs.forge_sha }}
+        run: |
+          if ! gh release view nightly >/dev/null 2>&1; then
+              gh release create nightly \
+                  --target "$FORGE_SHA" \
+                  --draft \
+                  --prerelease \
+                  --latest=false \
+                  --title "Nightly (forge)" \
+                  --notes "Built from forge commit $FORGE_SHA."
+          fi
+
+          gh release upload nightly \
+              dist/mt_* \
+              --clobber
+          git push --force origin "$FORGE_SHA:refs/tags/nightly"
+          gh release edit nightly \
+              --draft=false \
+              --prerelease \
+              --latest=false \
+              --title "Nightly (forge)" \
+              --notes "Built from forge commit $FORGE_SHA."
+          gh workflow run pages.yaml --ref main

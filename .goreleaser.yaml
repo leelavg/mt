@@ -1,6 +1,10 @@
 version: 2
 project_name: mt
 
+git:
+  ignore_tags:
+    - nightly
+
 before:
   hooks:
     - go generate ./internal/docs
@@ -21,6 +25,10 @@ builds:
 archives:
   - formats:
       - tar.gz
+    name_template: '{{ .ProjectName }}_{{ if .IsSnapshot }}nightly{{ else }}{{ .Version }}{{ end }}_{{ .Os }}_{{ .Arch }}'
+
+checksum:
+  name_template: '{{ .ProjectName }}_{{ if .IsSnapshot }}nightly{{ else }}{{ .Version }}{{ end }}_checksums.txt'
 
 release:
   prerelease: auto
