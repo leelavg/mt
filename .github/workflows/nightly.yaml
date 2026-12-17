@@ -79,10 +79,17 @@ jobs:
           fi
           gh release upload nightly "${assets[@]}" --clobber
           git push --force origin "$FORGE_SHA:refs/tags/nightly"
+          previous_tag=$(git describe --tags --match 'v[0-9]*' --abbrev=0 "$FORGE_SHA")
+          notes_file="$RUNNER_TEMP/nightly-notes.md"
+          {
+              printf 'Commits since [%s](%s/%s/releases/tag/%s):\n\n' \
+                  "$previous_tag" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$previous_tag"
+              git log --reverse --format="- %s ([%h]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/%H))" "$previous_tag..$FORGE_SHA"
+          } > "$notes_file"
           gh release edit nightly \
               --draft=false \
               --prerelease \
               --latest=false \
               --title "Nightly (forge)" \
-              --notes "Built from forge commit $FORGE_SHA."
+              --notes-file "$notes_file"
           gh workflow run pages.yaml --ref main

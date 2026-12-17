@@ -111,7 +111,8 @@ func (o *odr) configure(ctx context.Context, managedClusters []string, peerType 
 	}
 	o.logger.Info("ODR S3Configuration applied", "cluster", o.clusterName)
 	storageClusterRefName := "ocs-storagecluster"
-	if peerType == "async" {
+	switch peerType {
+	case "async":
 		for _, clusterName := range managedClusters {
 			kubeconfig, err := rootconfig.Kubeconfig(clusterName)
 			if err != nil {
@@ -126,7 +127,7 @@ func (o *odr) configure(ctx context.Context, managedClusters []string, peerType 
 				return fmt.Errorf("wait for StorageCluster in cluster %q: %w", clusterName, err)
 			}
 		}
-	} else if peerType == "sync" {
+	case "sync":
 		if err := o.configureSyncCIDRs(ctx, managedClusters); err != nil {
 			return err
 		}

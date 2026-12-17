@@ -53,7 +53,7 @@ func (o *odr) networkFenceClientCIDRs(ctx context.Context, clusterName, kubeconf
 	err := support.Poll(ctx, 2*time.Second, 10*time.Minute, func(ctx context.Context) (bool, error) {
 		result, err := o.runner.Run(ctx, support.KubeClient,
 			"get", csiAddonsNodeCRD, "-A",
-			`-o=jsonpath={range .items[*].status.networkFenceClientStatus[*].ClientDetails[*].cidrs[*]}{.}{"\n"}{end}`,
+			`-o=jsonpath={range .items[*]}{.status.networkFenceClientStatus[*].ClientDetails[*].cidrs[*]}{"\n"}{end}`,
 			"--kubeconfig", kubeconfig,
 		)
 		if err != nil {
