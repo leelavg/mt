@@ -188,6 +188,7 @@ func (o *ocm) configure(ctx context.Context, hubName string, spokeNames, addonNa
 		return nil
 	}
 
+	spokePrivateKubeconfigs := make(map[string]string, len(spokeNames))
 	for i, spoke := range spokeNames {
 		managedCluster, err := execx.Run(ctx, o.runner, support.KubeClient,
 			"--kubeconfig", hubPrivateKubeconfig, "--context", contextName,
@@ -205,6 +206,7 @@ func (o *ocm) configure(ctx context.Context, hubName string, spokeNames, addonNa
 		if err != nil {
 			return fmt.Errorf("select private API context for spoke %q: %w", spoke, err)
 		}
+		spokePrivateKubeconfigs[spoke] = spokePrivateKubeconfig
 
 		tokenResult, err := execx.Run(ctx, o.runner, clusteradm, "--kubeconfig", hubPrivateKubeconfig,
 			"--context", contextName, "get", "token", "--output=json")
@@ -275,9 +277,12 @@ func (o *ocm) configure(ctx context.Context, hubName string, spokeNames, addonNa
 	}
 	if installArgoCD {
 		for i, spoke := range spokeNames {
-			spokePrivateKubeconfig := filepath.Join(tempDir, fmt.Sprintf("argocd-spoke-%d-kubeconfig", i))
-			if _, err := privateContext(ctx, o.runner, spokeKubeconfigs[spoke], spokePrivateKubeconfig); err != nil {
-				return fmt.Errorf("select private API context for Argo CD cluster %q: %w", spoke, err)
+			spokePrivateKubeconfig := spokePrivateKubeconfigs[spoke]
+			if spokePrivateKubeconfig == "" {
+				spokePrivateKubeconfig = filepath.Join(tempDir, fmt.Sprintf("argocd-spoke-%d-kubeconfig", i))
+				if _, err := privateContext(ctx, o.runner, spokeKubeconfigs[spoke], spokePrivateKubeconfig); err != nil {
+					return fmt.Errorf("select private API context for Argo CD cluster %q: %w", spoke, err)
+				}
 			}
 			o.logger.Info("registering cluster with Argo CD", "hub", hubName, "cluster", spoke)
 			if err := o.registerArgoCDCluster(ctx, hubKubeconfig, spoke, spokePrivateKubeconfig); err != nil {

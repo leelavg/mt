@@ -481,24 +481,30 @@ func (m *manager) copyKubeconfig(ctx context.Context, containerName string) erro
 	sourcePath := "/var/lib/microshift/resources/kubeadmin/kubeconfig"
 	result, err := support.RunPodmanPrivileged(ctx, m.runner, "exec", "-i", containerName, "cat", sourcePath)
 	if err == nil {
-		writeKubeconfig(m.cfg.APIServerPort, result.Stdout, m.cfg.Kubeconfig)
+		if err := writeKubeconfig(m.cfg.APIServerPort, result.Stdout, m.cfg.Kubeconfig); err != nil {
+			return fmt.Errorf("write kubeconfig: %w", err)
+		}
 	}
 
 	if m.cfg.ExposeKubeAPI {
 		clients := getClients(m.cfg.APIServerIPs...)
 		if len(clients) > 0 {
 			var kubeconfigs []string
+			var kubeconfigClients []string
 			for _, client := range clients {
 				time.Sleep(delay)
 				sourcePath = fmt.Sprintf("/var/lib/microshift/resources/kubeadmin/%s/kubeconfig", client)
 				result, err := support.RunPodmanPrivileged(ctx, m.runner, "exec", "-i", containerName, "cat", sourcePath)
 				if err == nil {
 					kubeconfigs = append(kubeconfigs, result.Stdout)
+					kubeconfigClients = append(kubeconfigClients, client)
 					m.logger.Info("kubeconfig found for client", "client", client)
 				}
 			}
 			if len(kubeconfigs) > 0 {
-				support.MergeKubeconfigs(m.cfg.Name, m.cfg.APIServerPort, kubeconfigs, clients, m.cfg.Kubeconfig)
+				if err := support.MergeKubeconfigs(m.cfg.Name, m.cfg.APIServerPort, kubeconfigs, kubeconfigClients, m.cfg.Kubeconfig); err != nil {
+					return fmt.Errorf("merge kubeconfigs: %w", err)
+				}
 			}
 		}
 	} else {
@@ -644,15 +650,6 @@ func listAll(ctx context.Context, logger *slog.Logger, runner execx.Runner) erro
 
 func getClients(additionalIPs ...string) []string {
 	var clients []string
-
-	hostname, err := os.Hostname()
-	if err == nil {
-		hostname = strings.TrimSpace(hostname)
-		if hostname != "" {
-			clients = append(clients, hostname)
-		}
-	}
-
 	ifaces, err := net.Interfaces()
 	if err != nil {
 		return clients

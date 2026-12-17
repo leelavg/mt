@@ -72,9 +72,12 @@ jobs:
                   --notes "Built from forge commit $FORGE_SHA."
           fi
 
-          gh release upload nightly \
-              dist/mt_* \
-              --clobber
+          mapfile -d '' assets < <(find dist -maxdepth 1 -type f -name 'mt_nightly_*' -print0)
+          if [ "${#assets[@]}" -eq 0 ]; then
+              echo "no nightly release assets found in dist" >&2
+              exit 1
+          fi
+          gh release upload nightly "${assets[@]}" --clobber
           git push --force origin "$FORGE_SHA:refs/tags/nightly"
           gh release edit nightly \
               --draft=false \
