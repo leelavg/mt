@@ -75,10 +75,11 @@ git diff --check
 MT_BIN=./bin/mt perl tests.pl --upto 8
 ```
 
-After committing the release changes, choose an unused tag in `YY.MM.P` format
-without a `v` prefix. Validate it with `./hack/calver.sh validate TAG`, then
-push it. The release workflow builds cross-platform binaries, signs checksums
-with cosign, and publishes to GitHub Releases.
+After committing the release changes, choose an unused tag in `YYYY.M.P` format
+without a `v` prefix, such as `2027.1.0`. Validate it with
+`./hack/calver.sh validate TAG`, then push it. The release workflow builds
+cross-platform binaries, signs checksums with cosign, and publishes to GitHub
+Releases with a changelog.
 
 ## Code Standards
 

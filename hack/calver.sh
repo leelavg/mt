@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-pattern='^[0-9]{2}\.(0[1-9]|1[0-2])\.(0|[1-9][0-9]*)$'
+pattern='^[0-9]{4}\.(1[0-2]|[1-9])\.(0|[1-9][0-9]*)$'
 
 case "${1:-}" in
     validate)

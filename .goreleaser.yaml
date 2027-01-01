@@ -5,7 +5,6 @@ git:
   ignore_tags:
     - nightly
 
-# CalVer tags are built as snapshots because GoReleaser validates release tags as SemVer.
 snapshot:
   version_template: '{{ if index .Env "MT_RELEASE_VERSION" }}{{ .Env.MT_RELEASE_VERSION }}{{ else }}{{ .Version }}-SNAPSHOT-{{ .ShortCommit }}{{ end }}'
 

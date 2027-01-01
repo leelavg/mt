@@ -188,7 +188,7 @@ main() {
     else
         case "$version" in
             nightly) tag=nightly ;;
-            [0-9][0-9].[0-9][0-9].*) tag=$version ;;
+            [0-9][0-9][0-9][0-9].[0-9]*.[0-9]*) tag=$version ;;
             v*) tag=$version ;;
             *) tag="v$version" ;;
         esac
