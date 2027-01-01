@@ -60,9 +60,6 @@ func (o *odr) configure(ctx context.Context, managedClusters []string, peerType 
 	}
 
 	for _, clusterName := range managedClusters {
-		if err := o.applyTemplateAccess(ctx, clusterName); err != nil {
-			return err
-		}
 		if err := o.installVolSync(ctx, clusterName); err != nil {
 			return err
 		}
