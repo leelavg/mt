@@ -4,6 +4,7 @@ Run [MicroShift](https://github.com/openshift/microshift) clusters inside rootfu
 By default, each cluster gets its own network, loop-device backed LVM storage for TopoLVM, and a kubeconfig. Workers can be added when multi-node operation is needed.
 
 Verified on Linux (Fedora / RHEL). Best-effort support on macOS via rootful Podman machine.
+The OKD web console is supported only on amd64.
 
 ## Installation
 
@@ -149,7 +150,7 @@ For development setup and design notes, see [dev.md](dev.md). For what is planne
 <br>
 IPs and Domain names mentioned are for default values, edit as per your cluster settings.
 
-Routes use a cluster-specific base domain, such as `metrics.apps.demo.mt.test`, and need DNS resolution to the cluster node IP. Find your cluster's node IP:
+Routes use a cluster-specific base domain, for a cluster named `demo` it's `metrics.apps.demo.mt.test`, and need DNS resolution to the cluster node IP. Find your cluster's node IP:
 
 ```bash
 kubectl get nodes -o wide | grep 172.20
@@ -203,6 +204,34 @@ sudo rm -f /etc/systemd/resolved.conf.d/mt.conf
 sudo nmcli general reload dns-full || sudo systemctl reload dnsmasq
 sudo systemctl restart systemd-resolved
 ```
+</details>
+
+<details>
+<summary>How do I access the console from another machine?</summary>
+<br>
+Use an SSH local port forward to reach the cluster node from your workstation. This does not require opening a console port in the cluster host's firewall.
+
+On your workstation, set the cluster name and an SSH config alias for its host. The commands find the route host and control-node address from the cluster:
+
+```bash
+CLUSTER=micro # change to your cluster name
+SSH_HOST=your-ssh-alias
+NODE="${CLUSTER}-0"
+ROUTE_HOST=$(ssh "$SSH_HOST" "sudo podman exec $NODE oc get route console -n openshift-console -o jsonpath='{.status.ingress[0].host}'")
+NODE_IP=$(ssh "$SSH_HOST" "sudo podman exec $NODE oc get node $NODE -o jsonpath='{.status.addresses[?(@.type==\"InternalIP\")].address}'")
+printf '127.0.0.1 %s\n' "$ROUTE_HOST" | sudo tee -a /etc/hosts
+printf 'Open https://%s:8443\n' "$ROUTE_HOST"
+ssh -N -L "8443:${NODE_IP}:443" "$SSH_HOST"
+```
+
+Leave SSH running and open `https://${ROUTE_HOST}:8443`. Retrieve both login values from the cluster:
+
+```bash
+ssh "$SSH_HOST" "sudo podman exec $NODE oc get secret console-auth -n openshift-console -o jsonpath='{.data.username}'" | base64 -d; echo
+ssh "$SSH_HOST" "sudo podman exec $NODE oc get secret console-auth -n openshift-console -o jsonpath='{.data.password}'" | base64 -d; echo
+```
+
+Remove the `/etc/hosts` entry when finished.
 </details>
 
 <details>
