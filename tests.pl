@@ -155,6 +155,12 @@ sub finish {
 sub print_log_paths {
 	print "# logs: $work_dir/tests.log\n";
 	print "# cmds: $work_dir/cmds.log\n";
+	print "# stdout: $work_dir/stdout.log\n";
+}
+
+sub tee_stdout {
+	open(STDOUT, '|-', 'tee', "$work_dir/stdout.log") or die "open stdout log: $!";
+	$| = 1;
 }
 
 sub format_duration {
@@ -544,7 +550,7 @@ sub node_has_whereabouts_label {
 	my ($kubeconfig, $node) = @_;
 	my ($passed, $value) = capture(
 		'kubectl', '--kubeconfig', $kubeconfig, 'get', 'node', $node,
-		'-o', 'jsonpath={.metadata.labels.dfmicro\\.io/whereabouts}',
+		'-o', 'jsonpath={.metadata.labels.mt\\.test/whereabouts}',
 	);
 	return $passed && $value eq 'enabled';
 }
@@ -1319,7 +1325,8 @@ sub main {
 
 	if ($cleanup_only) {
 		mkdir $work_dir unless -d $work_dir;
-		unlink "$work_dir/cmds.log", "$work_dir/tests.log";
+		unlink "$work_dir/cmds.log", "$work_dir/tests.log", "$work_dir/stdout.log";
+		tee_stdout();
 		$started = 1;
 		$local_s3_installed = -f "$work_dir/local-s3-installed";
 		$micro_kubeconfig = cleanup_kubeconfig($micro);
@@ -1332,10 +1339,11 @@ sub main {
 		return;
 	}
 
-	print "TAP version 13\n" unless $list_only;
 	unless ($list_only) {
 		mkdir $work_dir unless -d $work_dir;
-		unlink "$work_dir/cmds.log", "$work_dir/tests.log";
+		unlink "$work_dir/cmds.log", "$work_dir/tests.log", "$work_dir/stdout.log";
+		tee_stdout();
+		print "TAP version 13\n";
 		print_log_paths();
 	}
 	load_test_config();
