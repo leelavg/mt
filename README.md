@@ -1,7 +1,7 @@
 <h1><img src="internal/docs/assets/mt.svg" alt="" width="32" height="32"> mt</h1>
 
 Run [MicroShift](https://github.com/openshift/microshift) clusters inside rootful Podman containers.
-Each cluster gets its own network, loop-device backed LVM storage, and a kubeconfig. Workers can be added when multi-node operation is needed.
+By default, each cluster gets its own network, loop-device backed LVM storage for TopoLVM, and a kubeconfig. Workers can be added when multi-node operation is needed.
 
 Verified on Linux (Fedora / RHEL). Best-effort support on macOS via rootful Podman machine.
 
@@ -14,12 +14,12 @@ downloads and verifies the matching release archive:
 curl -fsSL https://mt.thoughtexpo.com/install.sh | sh
 ```
 
-Set `VERSION` to install a specific release, or `INSTALL_DIR` to change the
-destination directory:
+Pin an exact release tag or set `INSTALL_DIR` to change the destination
+directory. For example, install `v0.1.1` into `$HOME/bin`:
 
 ```
 curl -fsSL https://mt.thoughtexpo.com/install.sh |
-  VERSION=0.0.2 INSTALL_DIR="$HOME/bin" sh
+  VERSION=v0.1.1 INSTALL_DIR="$HOME/bin" sh
 ```
 
 Install the latest build from the `forge` branch with `VERSION=nightly`:
@@ -67,10 +67,10 @@ podman machine start
 
 ### Create a cluster
 
-```
+```console
 mt cluster create              # create cluster with default name
 mt cluster kubeconfig          # outputs the cluster kubeconfig to stdout
-kubectl get nodes                   # save above config and run cluster operations
+kubectl get nodes              # save above config and run cluster operations
 
 mt docs                        # for all the cli commands and args
 mt docs --skill                # driving mt using any of your agents
@@ -105,13 +105,19 @@ This unedited video gives an overview of mt. Timestamps are approximate. In a fe
 
 ## Testing
 
-Run the suite on a clean Linux host with rootful Podman and sudoers created against the built binary:
+Run the suite on a clean Linux host with rootful Podman, `kubectl`, and sudoers
+created against the built binary:
 
 ```
 MT_BIN=./bin/mt perl tests.pl --upto 8
 ```
 
 Levels 4-7 require a local `tests.conf`, copied from `tests.conf.example`.
+Run the config-free levels 0-3 and 8 together, reusing the same clusters:
+
+```
+MT_BIN=./bin/mt perl tests.pl --without-odf
+```
 
 Run one level from a clean slate, including only that level's setup:
 
@@ -125,23 +131,9 @@ See all test options with:
 ./tests.pl -h
 ```
 
-```
-Usage:	perl tests.pl [options]
-
-  --upto N        	Run through level N (0-8) (default: 0)
-  --level N       	Run only level N (0-8) from a clean slate
-  --etcd          	Create clusters with etcd
-  --list [MODE]   	List "tests" or "cmds" (default: tests)
-  --keep          	Leave resources for inspection
-  --pause         	Wait for Enter before cleanup
-  --fail-fast     	Stop after the first failed check
-  --cleanup       	Remove suite resources without testing
-  --timeout DURATION	Limit total runtime, for example 15m
-  --help          	Show this help
-```
-
-Test output and executed commands are written to `/tmp/mt-test/tests.log`
-and `/tmp/mt-test/cmds.log`.
+Suite output, command output, and executed mt commands are logged to
+`/tmp/mt-test/stdout.log`, `/tmp/mt-test/tests.log`, and
+`/tmp/mt-test/cmds.log`, respectively.
 
 ## Command reference
 
@@ -183,8 +175,12 @@ curl -k https://metrics.apps.demo.mt.test/metrics
 
 **Linux with systemd-resolved:**
 ```bash
-echo 'DNS=172.20.0.11' | sudo tee /etc/systemd/resolved.conf.d/mt.conf
-echo 'Domains=~apps.demo.mt.test' | sudo tee -a /etc/systemd/resolved.conf.d/mt.conf
+sudo install -d /etc/systemd/resolved.conf.d
+sudo tee /etc/systemd/resolved.conf.d/mt.conf >/dev/null <<'EOF'
+[Resolve]
+DNS=172.20.0.11
+Domains=~apps.demo.mt.test
+EOF
 sudo systemctl restart systemd-resolved
 curl -k https://metrics.apps.demo.mt.test/metrics
 ```
@@ -203,7 +199,9 @@ curl -k --resolve metrics.apps.demo.mt.test:443:172.20.0.11 https://metrics.apps
 **Cleanup:**
 ```bash
 sudo rm -f /etc/NetworkManager/dnsmasq.d/mt.conf /etc/dnsmasq.d/mt.conf
+sudo rm -f /etc/systemd/resolved.conf.d/mt.conf
 sudo nmcli general reload dns-full || sudo systemctl reload dnsmasq
+sudo systemctl restart systemd-resolved
 ```
 </details>
 

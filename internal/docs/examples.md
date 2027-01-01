@@ -11,36 +11,11 @@ Run this once per host.
 mt ops sudoers create
 ```
 
-Inspect the CLI build and embedded defaults.
-
-The examples below were verified with this build and configuration:
+Inspect the CLI build and embedded defaults for the version you installed:
 
 ```console
-$ mt -v
-mt version dev (none, 2026-11-23T12:13:55Z)
-
-$ mt config
-{
-  "name": "micro",
-  "image": "ghcr.io/leelavg/microshift:5.1.0_202611161345_g68a5f5e9e_5.1.0_okd_scos.ec.3",
-  "powerTuning": true,
-  "apiServerPort": 6443,
-  "clusterCIDR": "10.42.0.0/16",
-  "serviceCIDR": "10.43.0.0/16",
-  "exposeKubeAPI": true,
-  "lvmVolSize": "10G",
-  "overprovisionRatio": 20,
-  "shareHostContainers": true,
-  "enableThinpool": true,
-  "enableTopoLVM": true,
-  "useEtcd": false,
-  "bridgeName": "micro",
-  "bridgeSubnet": "172.20.0.0/24",
-  "groupCount": 5,
-  "clustersPerGroup": 5,
-  "reservePerGroup": 5,
-  "nadNamespace": "default"
-}
+mt -v
+mt config
 ```
 
 ## Create and inspect a cluster
@@ -432,7 +407,7 @@ clusters can reach each other's Ceph services, then configure route DNS.
 
 ```console
 mt network peer --cluster spoke-1 --cluster spoke-2
-mt ops routes create
+mt ops network --sync-routes
 
 mt addon local-s3 install
 mt addon local-s3 configure \
@@ -473,7 +448,7 @@ provider mapping for the second client.
 ```console
 mt network peer --cluster hub --cluster spoke-1
 mt network peer --cluster hub --cluster spoke-2
-mt ops routes create
+mt ops network --sync-routes
 
 mt addon local-s3 install
 mt addon local-s3 configure \

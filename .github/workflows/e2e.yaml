@@ -1,0 +1,39 @@
+name: e2e
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Build mt
+        run: make build-release
+      # only for command verification but not required on GH runner
+      - name: Configure passwordless sudo
+        run: ./bin/mt ops sudoers create
+      # not required on GH runner
+      - name: Load required kernel module
+        run: sudo modprobe xt_comment
+      - name: Run tests without ODF
+        env:
+          MT_BIN: ${{ github.workspace }}/bin/mt
+          XDG_CONFIG_HOME: ${{ runner.temp }}/mt-xdg
+        run: perl tests.pl --without-odf --fail-fast --timeout 45m

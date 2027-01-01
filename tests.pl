@@ -2,6 +2,7 @@
 
 # Run with a built binary on a clean Linux host with rootful Podman.
 # Examples: MT_BIN=$HOME/.local/bin/mt perl tests.pl --upto 3
+#           MT_BIN=$HOME/.local/bin/mt perl tests.pl --without-odf
 #           MT_BIN=$HOME/.local/bin/mt perl tests.pl --level 6
 #           MT_BIN=$HOME/.local/bin/mt perl tests.pl --upto 2 --etcd
 
@@ -13,6 +14,7 @@ use Fcntl qw(O_CREAT O_TRUNC O_WRONLY);
 
 my $upto;
 my $level;
+my $without_odf = 0;
 my $etcd = 0;
 my $list_mode;
 my $keep = 0;
@@ -28,6 +30,7 @@ sub usage {
     print "Usage:\tperl tests.pl [options]\n\n";
     printf "  %-16s\t%s\n", '--upto N', "Run through level N (0-$level_end) (default: 0)";
     printf "  %-16s\t%s\n", '--level N', "Run only level N (0-$level_end) from a clean slate";
+    printf "  %-16s\t%s\n", '--without-odf', 'Run levels 0-3 and 8, skipping ODF levels 4-7';
     printf "  %-16s\t%s\n", '--etcd', 'Create clusters with etcd';
     printf "  %-16s\t%s\n", '--list [MODE]', 'List "tests" or "cmds" (default: tests)';
     printf "  %-16s\t%s\n", '--keep', 'Leave resources for inspection';
@@ -51,6 +54,7 @@ sub parse_options {
 	GetOptions(
 		'upto=i' => \$upto,
 		'level=i' => \$level,
+		'without-odf' => \$without_odf,
 		'etcd' => \$etcd,
 		'list:s' => \$list_mode,
 		'keep' => \$keep,
@@ -70,7 +74,9 @@ sub parse_options {
 	$list_only = defined $list_mode;
 	die "--level must be between 0 and $level_end\n" if defined $level && ($level < 0 || $level > $level_end);
 	die "--level and --upto cannot be combined\n" if defined $level && defined $upto;
-	$upto //= 0;
+	die "--without-odf cannot be combined with --upto or --level\n"
+		if $without_odf && (defined $upto || defined $level);
+	$upto = $without_odf ? 8 : ($upto // 0);
     die "--upto must be between 0 and $level_end\n" unless $upto >= 0 && $upto <= $level_end;
 	die "--pause and --keep cannot be used together\n" if $pause && $keep;
 	die "--cleanup cannot be combined with test options\n"
@@ -244,6 +250,7 @@ sub selected_level {
 }
 
 sub test_config_required {
+	return 0 if $without_odf;
 	return defined $level ? ($level >= 4 && $level <= 7) : $upto >= 4;
 }
 
@@ -1386,6 +1393,11 @@ sub main {
 		check(0, 'network cleanup before ODF levels succeeds');
 		cleanup_on_exit(1) unless $keep;
 		finish();
+	}
+	if ($without_odf) {
+		run_level_8();
+		finish_level(8, [$first, $micro], []);
+		return;
 	}
 
 	run_level_4();

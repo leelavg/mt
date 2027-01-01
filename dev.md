@@ -9,8 +9,8 @@
 ## Build
 
 ```
-make build          # fmt, vet, generate, compile -> bin/mt
-make build-release  # same with -trimpath -s -w (stripped)
+make build          # fmt, vet, generate, fix, compile -> bin/mt
+make build-release  # fmt, vet, generate, compile stripped release binary
 make build-analyze  # same with -trimpath only (readable by gsa)
 make lint           # golangci-lint with Revive
 ```
@@ -34,13 +34,14 @@ make docs-serve
 
 ## Tests
 
-Run the Perl suite on a clean Linux host with rootful Podman:
+Run the Perl suite on a clean Linux host with rootful Podman and `kubectl`:
 
 ```
 MT_BIN=./bin/mt perl tests.pl --upto 8
 ```
 
 Levels 4-7 require a local `tests.conf`, copied from `tests.conf.example`.
+Run levels 0-3 and 8 without ODF configuration using `--without-odf`.
 
 Run `./tests.pl -h` for the available levels, filters, cleanup, and timeout
 options. Test output and executed commands are written to `/tmp/mt-test`.
@@ -74,14 +75,10 @@ git diff --check
 MT_BIN=./bin/mt perl tests.pl --upto 8
 ```
 
-After committing the release changes, push a version tag. GoReleaser builds
-cross-platform binaries, signs checksums with cosign, and publishes to GitHub
-Releases.
-
-```
-git tag v0.x.0
-git push origin v0.x.0
-```
+After committing the release changes, choose an unused tag in `YY.MM.P` format
+without a `v` prefix. Validate it with `./hack/calver.sh validate TAG`, then
+push it. The release workflow builds cross-platform binaries, signs checksums
+with cosign, and publishes to GitHub Releases.
 
 ## Code Standards
 
