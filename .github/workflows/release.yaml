@@ -3,7 +3,7 @@ name: release
 on:
   push:
     tags:
-      - "v*"
+      - "??.??.*"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -19,7 +19,7 @@ jobs:
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
         with:
-          fetch-depth: 0
+          fetch-depth: 1
           persist-credentials: false
       - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
         with:
@@ -29,6 +29,28 @@ jobs:
       - uses: goreleaser/goreleaser-action@f06c13b6b1a9625abc9e6e439d9c05a8f2190e94
         with:
           version: "~> v2"
-          args: release --clean
+          args: release --snapshot --skip=validate,changelog --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MT_RELEASE_VERSION: ${{ github.ref_name }}
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MT_RELEASE_VERSION: ${{ github.ref_name }}
+        run: |
+          ./hack/calver.sh validate "$MT_RELEASE_VERSION"
+
+          mapfile -d '' assets < <(find dist -maxdepth 1 -type f -name "mt_${MT_RELEASE_VERSION}_*" -print0)
+          if [ "${#assets[@]}" -eq 0 ]; then
+              echo "no release assets found for $MT_RELEASE_VERSION" >&2
+              exit 1
+          fi
+
+          if gh release view "$MT_RELEASE_VERSION" >/dev/null 2>&1; then
+              gh release upload "$MT_RELEASE_VERSION" "${assets[@]}" --clobber
+          else
+              gh release create "$MT_RELEASE_VERSION" "${assets[@]}" \
+                  --verify-tag \
+                  --title "$MT_RELEASE_VERSION" \
+                  --generate-notes
+          fi

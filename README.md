@@ -290,7 +290,7 @@ Bug reports and suggestions are welcome via [issues](https://github.com/leelavg/
 
 None of this would exist without the incredible work at [MicroShift](https://github.com/microshift-io/microshift).
 
-Thanks to [Anika](https://github.com/AnikaYadav) and [Tara](https://github.com/taraasrita10) for sourcing df shims and carrying out the proof of concept under guidance.
+Thanks to [Anika](https://github.com/AnikaYadav1) and [Tara](https://github.com/taraasrita10) for sourcing df shims and carrying out the proof of concept under guidance.
 
 Thanks to all the folks whose shared knowledge is archived in OpenAI Luna, Claude Sonnet/Haiku and IBM Bob agents which made the timeline shorter.
 

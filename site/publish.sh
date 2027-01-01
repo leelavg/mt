@@ -4,12 +4,18 @@ set -euo pipefail
 repo=$(git rev-parse --show-toplevel)
 cd "$repo"
 
-tags=$(git tag --list 'v[0-9]*' --sort=version:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true)
+legacy_tags=$(git tag --list 'v[0-9]*' --sort=version:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true)
+calver_tags=$(./hack/calver.sh list version:refname)
+tags=$(printf '%s\n%s\n' "$legacy_tags" "$calver_tags" | sed '/^$/d')
 if [[ -z "$tags" ]]; then
     printf 'No stable version tags found.\n' >&2
     exit 1
 fi
-latest=$(printf '%s\n' "$tags" | tail -n 1)
+if [[ -n "$calver_tags" ]]; then
+    latest=$(printf '%s\n' "$calver_tags" | tail -n 1)
+else
+    latest=$(printf '%s\n' "$legacy_tags" | tail -n 1)
+fi
 tag_count=$(printf '%s\n' "$tags" | wc -l | tr -d ' ')
 
 build_dir=$(mktemp -d "$repo/site/.build.XXXXXX")
@@ -47,7 +53,12 @@ mkdir -p "$public"
     done
     while IFS= read -r tag; do
         printf 'tag:%s|%s|/%s/\n' "$tag" "$tag" "$tag"
-    done < <(git tag --list 'v[0-9]*' --sort=-version:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true)
+    done < <(
+        {
+            ./hack/calver.sh list -version:refname
+            git tag --list 'v[0-9]*' --sort=-version:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true
+        }
+    )
 } > "$versions"
 
 build_ref() {

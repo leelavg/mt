@@ -5,6 +5,10 @@ git:
   ignore_tags:
     - nightly
 
+# CalVer tags are built as snapshots because GoReleaser validates release tags as SemVer.
+snapshot:
+  version_template: '{{ if index .Env "MT_RELEASE_VERSION" }}{{ .Env.MT_RELEASE_VERSION }}{{ else }}{{ .Version }}-SNAPSHOT-{{ .ShortCommit }}{{ end }}'
+
 before:
   hooks:
     - go generate ./internal/docs
@@ -25,10 +29,10 @@ builds:
 archives:
   - formats:
       - tar.gz
-    name_template: '{{ .ProjectName }}_{{ if .IsSnapshot }}nightly{{ else }}{{ .Version }}{{ end }}_{{ .Os }}_{{ .Arch }}'
+    name_template: '{{ .ProjectName }}_{{ if index .Env "MT_RELEASE_VERSION" }}{{ .Env.MT_RELEASE_VERSION }}{{ else if .IsSnapshot }}nightly{{ else }}{{ .Version }}{{ end }}_{{ .Os }}_{{ .Arch }}'
 
 checksum:
-  name_template: '{{ .ProjectName }}_{{ if .IsSnapshot }}nightly{{ else }}{{ .Version }}{{ end }}_checksums.txt'
+  name_template: '{{ .ProjectName }}_{{ if index .Env "MT_RELEASE_VERSION" }}{{ .Env.MT_RELEASE_VERSION }}{{ else if .IsSnapshot }}nightly{{ else }}{{ .Version }}{{ end }}_checksums.txt'
 
 release:
   prerelease: auto

@@ -2,7 +2,7 @@ name: pages
 
 on:
   push:
-    tags: ["v*"]
+    tags: ["v*", "??.??.*"]
   workflow_dispatch:
 
 concurrency:
@@ -22,7 +22,7 @@ jobs:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
         with:
           fetch-depth: 1
-      - run: git fetch --depth=1 origin '+refs/heads/main:refs/remotes/origin/main' '+refs/heads/forge:refs/remotes/origin/forge' 'refs/tags/v*:refs/tags/v*'
+      - run: git fetch --depth=1 origin '+refs/heads/main:refs/remotes/origin/main' '+refs/heads/forge:refs/remotes/origin/forge' '+refs/tags/*:refs/tags/*'
       - run: make docs
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
