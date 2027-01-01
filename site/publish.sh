@@ -28,7 +28,6 @@ mkdir -p "$public"
 : > "$branches"
 
 {
-    printf 'latest|Latest (%s)|/\n' "$latest"
     current_branch=$(git branch --show-current)
     for branch in main forge; do
         if [[ "$current_branch" == "$branch" ]]; then
@@ -80,7 +79,7 @@ while IFS='|' read -r branch ref label; do
     books+=("$public/$branch")
 done < "$branches"
 
-build_ref "$latest" "$public/root" latest "Latest ($latest)" "/"
+build_ref "$latest" "$public/root" "tag:$latest" "$latest" "/"
 books+=("$public/root")
 
 first_book=${books[0]}
